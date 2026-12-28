@@ -1,0 +1,37 @@
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+secrets/
+*.key
+*.pem
+!public/.well-known/appspecific/com.tesla.3p.public-key.pem
+
+# OAuth tokens and session caches
+tokens.json
+**/tokens.json
+.tesla-cache.json
+session-cache.json
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+dist/
+build/
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+ENV/
+tesla_fleet_assistant.egg-info/
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
