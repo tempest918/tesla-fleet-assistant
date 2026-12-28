@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tesla-fleet-assistant"
+version = "1.0.0"
+description = "CLI helper that connects an AI assistant to a Tesla via Fleet API and tesla-control."
+readme = "README.md"
+requires-python = ">=3.12"
+authors = [{ name = "Tesla Fleet Assistant" }]
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0"]
+
+[project.scripts]
+tesla-assistant = "tesla_assistant.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["tesla_assistant*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"
