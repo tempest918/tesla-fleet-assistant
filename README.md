@@ -144,10 +144,14 @@ Signed commands shell out to `tesla-control`. The helper writes short-lived `060
 Requires Go 1.22+:
 
 ```bash
-go install github.com/teslamotors/vehicle-command/cmd/tesla-control@latest
-export PATH="$PATH:$(go env GOPATH)/bin"
-tesla-control help
+git clone --depth 1 https://github.com/teslamotors/vehicle-command.git
+cd vehicle-command
+go build -o tesla-control ./cmd/tesla-control
+sudo install -m 0755 tesla-control /usr/local/bin/tesla-control
+tesla-control help lock
 ```
+
+`go install github.com/teslamotors/vehicle-command/cmd/tesla-control@latest` currently fails because that module's `go.mod` contains `replace` directives. Building from a clone is the supported path.
 
 ### Docker
 
