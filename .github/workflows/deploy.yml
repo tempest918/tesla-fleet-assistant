@@ -46,6 +46,7 @@ jobs:
           python -m tesla_assistant nav-waypoints --help
           python -m tesla_assistant lock --help
           python -m tesla_assistant unlock --help
+          python -m tesla_assistant mcp --help
           tesla-assistant --help
 
       - name: Set up Docker Buildx
@@ -60,7 +61,9 @@ jobs:
           load: true
 
       - name: Smoke-check container entrypoint
-        run: docker run --rm tesla-fleet-assistant:ci --help
+        run: |
+          docker run --rm tesla-fleet-assistant:ci --help
+          docker run --rm tesla-fleet-assistant:ci mcp --help
 
   publish:
     name: Build and push container image

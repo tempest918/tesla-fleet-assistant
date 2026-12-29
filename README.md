@@ -13,6 +13,7 @@ The assistant talks to this repo through a small command-line interface with `--
 - `prime256v1` key generation and a `public/` directory ready for Cloudflare Pages
 - Multi-stage Docker image that builds `tesla-control` and runs as a non-root user
 - GitHub Actions for pytest, CLI smoke checks, and GHCR image publishing
+- MCP server for Grok Bot, Claude, and other clients, with TrueNAS SCALE and Tailscale deployment docs in [`docs/truenas.md`](docs/truenas.md)
 
 ## 1. Register an application at developer.tesla.com
 
@@ -255,6 +256,25 @@ Never commit `.env`, token files, or `secrets/`.
 - Pushes to `main` and manual `workflow_dispatch` runs also build the multi-stage Docker image and push it to `ghcr.io/<owner>/<repo>` using `GITHUB_TOKEN` with `packages: write`.
 
 The first publish may require enabling GitHub Packages for the repository and setting the package visibility. Pull requests run tests only; they do not push images.
+
+## MCP server
+
+Run a local stdio server:
+
+```bash
+python -m tesla_assistant mcp --transport stdio
+```
+
+Run Streamable HTTP on `/mcp`:
+
+```bash
+export TESLA_MCP_TOKEN="$(openssl rand -hex 32)"
+python -m tesla_assistant mcp --transport http --host 127.0.0.1 --port 8765
+```
+
+HTTP mode requires `Authorization: Bearer $TESLA_MCP_TOKEN`. `/healthz` is unauthenticated and returns only `{"status":"ok"}`. Unlock is omitted unless `TESLA_MCP_ALLOW_UNLOCK=true`.
+
+For TrueNAS SCALE and Tailscale, follow [`docs/truenas.md`](docs/truenas.md).
 
 ## Development
 
