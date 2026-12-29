@@ -149,6 +149,20 @@ def build_parser() -> argparse.ArgumentParser:
         required=True,
         help="Comma-separated Google Maps place IDs, optionally prefixed with refId:.",
     )
+
+    mcp = sub.add_parser(
+        "mcp",
+        parents=[shared],
+        help="Run the MCP server over Streamable HTTP or stdio.",
+    )
+    mcp.add_argument(
+        "--transport",
+        choices=("http", "stdio"),
+        default="http",
+        help="MCP transport. Default: http (Streamable HTTP on /mcp).",
+    )
+    mcp.add_argument("--host", help="HTTP bind address. Defaults to TESLA_MCP_HOST or 127.0.0.1.")
+    mcp.add_argument("--port", type=int, help="HTTP port. Defaults to TESLA_MCP_PORT or 8765.")
     return parser
 
 
@@ -163,6 +177,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     json_mode = bool(getattr(args, "json", False))
     if not hasattr(args, "vin"):
         args.vin = None
+    if args.command == "mcp":
+        try:
+            from tesla_assistant.mcp_server import run_mcp
+
+            run_mcp(transport=args.transport, host=args.host, port=args.port)
+            return 0
+        except TeslaAssistantError as exc:
+            _emit_error(exc.message, json_mode=json_mode)
+            return exc.exit_code
     try:
         result = dispatch(args)
     except TeslaAssistantError as exc:

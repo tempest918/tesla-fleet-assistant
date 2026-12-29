@@ -1,0 +1,48 @@
+# TrueNAS SCALE: Apps > Discover Apps > Install via YAML
+# Replace POOL, secrets, and the Tailscale hostname before installing.
+services:
+  tailscale:
+    image: tailscale/tailscale:latest
+    hostname: tesla-mcp
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY}
+      TS_HOSTNAME: tesla-mcp
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_SERVE_CONFIG: /config/serve.json
+      TS_USERSPACE: "false"
+    volumes:
+      - /mnt/POOL/apps/tesla/tailscale:/var/lib/tailscale
+      - /mnt/POOL/apps/tesla/serve.json:/config/serve.json:ro
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    restart: unless-stopped
+
+  tesla-mcp:
+    image: ghcr.io/tempest918/tesla-fleet-assistant:latest
+    network_mode: service:tailscale
+    depends_on:
+      - tailscale
+    user: "568:568"
+    command: ["mcp"]
+    restart: unless-stopped
+    environment:
+      TESLA_CLIENT_ID: ${TESLA_CLIENT_ID}
+      TESLA_CLIENT_SECRET: ${TESLA_CLIENT_SECRET}
+      TESLA_REDIRECT_URI: ${TESLA_REDIRECT_URI}
+      TESLA_DOMAIN: ${TESLA_DOMAIN}
+      TESLA_VIN: ${TESLA_VIN}
+      TESLA_REGION: ${TESLA_REGION:-na}
+      TESLA_PRIVATE_KEY_PATH: /secrets/private-key.pem
+      TESLA_TOKEN_FILE: /tokens/tokens.json
+      TESLA_CACHE_FILE: /tokens/session-cache.json
+      TESLA_MCP_HOST: 0.0.0.0
+      TESLA_MCP_PORT: "8765"
+      TESLA_MCP_TOKEN: ${TESLA_MCP_TOKEN}
+      TESLA_MCP_ALLOW_UNLOCK: "false"
+      TESLA_MCP_ALLOWED_HOSTS: ${TESLA_MCP_ALLOWED_HOSTS}
+    volumes:
+      - /mnt/POOL/apps/tesla/secrets:/secrets:ro
+      - /mnt/POOL/apps/tesla/tokens:/tokens
