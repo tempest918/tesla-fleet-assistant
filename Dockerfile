@@ -2,7 +2,10 @@
 
 FROM golang:1.23-bookworm AS tesla-control-builder
 WORKDIR /src
-RUN go install github.com/teslamotors/vehicle-command/cmd/tesla-control@latest
+# `go install module@version` rejects this module because its go.mod uses replace
+# directives. Clone the current default branch and build tesla-control from source.
+RUN git clone --depth 1 https://github.com/teslamotors/vehicle-command.git . \
+    && go build -o /go/bin/tesla-control ./cmd/tesla-control
 
 FROM python:3.12-slim-bookworm AS runtime
 
