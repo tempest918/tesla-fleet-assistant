@@ -42,6 +42,9 @@ def test_parser_auth_exchange_and_nav():
     exchange = build_parser().parse_args(["auth", "exchange", "--code", "abc"])
     assert exchange.auth_command == "exchange"
     assert exchange.code == "abc"
+    positional = build_parser().parse_args(["auth", "exchange", "NA_positional"])
+    assert positional.code_positional == "NA_positional"
+    assert positional.code is None
     nav = build_parser().parse_args(["nav", "--lat", "1.5", "--lon", "2.5"])
     assert nav.lat == 1.5
     waypoints = build_parser().parse_args(["nav-waypoints", "--waypoints", "a,b"])
@@ -77,6 +80,7 @@ def test_main_json_error_for_missing_tokens(monkeypatch, tmp_path, capsys):
     [
         ["auth", "--help"],
         ["auth", "url", "--help"],
+        ["auth", "exchange", "--help"],
         ["status", "--help"],
         ["climate", "--help"],
         ["climate", "temp", "--help"],

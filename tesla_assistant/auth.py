@@ -5,7 +5,6 @@ from __future__ import annotations
 import json
 import os
 import secrets
-import stat
 import time
 import urllib.parse
 from dataclasses import dataclass
@@ -15,10 +14,14 @@ from typing import Any, Callable
 from tesla_assistant.config import AUTH_TOKEN_URL, AUTHORIZE_URL, Settings
 from tesla_assistant.errors import AuthError, ConfigError
 from tesla_assistant.http import Requester, api_request, post_form, request
+from tesla_assistant.permissions import (
+    TOKEN_FILE_MODE,
+    assert_exact_private_file,
+    assert_private_file,
+    restrict_path,
+)
 from tesla_assistant.redact import redact_text
 
-TOKEN_FILE_MODE = 0o600
-TOKEN_DIR_MODE = 0o700
 REFRESH_SKEW_SECONDS = 60
 
 JsonDict = dict[str, Any]
@@ -85,11 +88,11 @@ class TokenSet:
 
 def ensure_private_dir(path: Path) -> None:
     path.mkdir(parents=True, exist_ok=True)
-    os.chmod(path, TOKEN_DIR_MODE)
+    restrict_path(path, directory=True)
 
 
 def write_secret_file(path: Path, contents: str) -> None:
-    """Write *contents* to *path* with 0600 permissions, creating parent dirs as 0700."""
+    """Write *contents* to *path* with private permissions for the current user."""
     ensure_private_dir(path.parent)
     flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC
     fd = os.open(path, flags, TOKEN_FILE_MODE)
@@ -99,14 +102,29 @@ def write_secret_file(path: Path, contents: str) -> None:
             handle.flush()
             os.fsync(handle.fileno())
     finally:
-        os.chmod(path, TOKEN_FILE_MODE)
+        restrict_path(path, directory=False)
+
+
+def prepare_token_store(path: Path) -> None:
+    """Create and lock down the token directory before an OAuth code is consumed."""
+    ensure_private_dir(path.parent)
+    probe = path.parent / ".token-store-write-test"
+    try:
+        write_secret_file(probe, "ok\n")
+        assert_private_file(probe)
+        assert_exact_private_file(probe)
+    except OSError as exc:
+        raise AuthError(f"Cannot write the token store at {path.parent}: {exc}") from exc
+    finally:
+        try:
+            probe.unlink(missing_ok=True)
+        except OSError:
+            pass
 
 
 def save_tokens(path: Path, tokens: TokenSet) -> None:
     write_secret_file(path, json.dumps(tokens.to_dict(), indent=2) + "\n")
-    mode = stat.S_IMODE(path.stat().st_mode)
-    if mode != TOKEN_FILE_MODE:
-        raise AuthError(f"Token file permissions must be 0600, found {oct(mode)}.")
+    assert_exact_private_file(path)
 
 
 def load_tokens(path: Path) -> TokenSet:
@@ -115,11 +133,7 @@ def load_tokens(path: Path) -> TokenSet:
             f"No token file found at {path}. Run `tesla-assistant auth url` and "
             "`tesla-assistant auth exchange --code ...` first."
         )
-    mode = stat.S_IMODE(path.stat().st_mode)
-    if mode & 0o077:
-        raise AuthError(
-            f"Token file {path} is too permissive ({oct(mode)}). Expected 0600."
-        )
+    assert_private_file(path)
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
@@ -181,6 +195,7 @@ def exchange_code(
         raise ConfigError("TESLA_CLIENT_ID and TESLA_CLIENT_SECRET are required to exchange a code.")
     if not settings.redirect_uri:
         raise ConfigError("Missing required environment variable: TESLA_REDIRECT_URI")
+    prepare_token_store(settings.token_file)
     code = extract_code(code_or_url)
     payload = post_form(
         AUTH_TOKEN_URL,
@@ -216,6 +231,7 @@ def refresh_tokens(
         raise ConfigError("Missing required environment variable: TESLA_CLIENT_ID")
     if not tokens.refresh_token:
         raise AuthError("No refresh token is stored. Re-run the OAuth flow.")
+    prepare_token_store(settings.token_file)
     fields = {
         "grant_type": "refresh_token",
         "client_id": settings.client_id,

@@ -69,7 +69,19 @@ def build_parser() -> argparse.ArgumentParser:
     auth_sub = auth.add_subparsers(dest="auth_command", required=True)
     auth_sub.add_parser("url", parents=[shared], help="Print the Tesla OAuth authorization URL.")
     exchange = auth_sub.add_parser(
-        "exchange", parents=[shared], help="Exchange an OAuth callback code for tokens."
+        "exchange",
+        parents=[shared],
+        help="Exchange an OAuth callback code for tokens.",
+        description=(
+            "Exchange a Tesla OAuth authorization code for tokens. Pass the code as a "
+            "positional argument, with --code, or as a full callback URL with --callback-url."
+        ),
+    )
+    exchange.add_argument(
+        "code_positional",
+        nargs="?",
+        metavar="CODE",
+        help="Authorization code from the Tesla callback.",
     )
     exchange.add_argument("--code", help="Authorization code from the Tesla callback.")
     exchange.add_argument("--callback-url", help="Full callback URL containing the code query parameter.")
@@ -223,10 +235,11 @@ def _dispatch_auth(args: argparse.Namespace) -> dict[str, Any]:
         return build_authorize_url(settings)
     if args.auth_command == "exchange":
         settings = load_settings(require_client=True)
-        code = args.code or args.callback_url
+        code = args.code or args.callback_url or getattr(args, "code_positional", None)
         if not code:
             raise TeslaAssistantError(
-                "Provide --code or --callback-url with the Tesla OAuth callback.",
+                "Provide the authorization code as a positional argument, --code, "
+                "or --callback-url with the Tesla OAuth callback.",
                 exit_code=2,
             )
         tokens = exchange_code(settings, code)

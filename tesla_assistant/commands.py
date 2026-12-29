@@ -14,6 +14,7 @@ from tesla_assistant.auth import TOKEN_FILE_MODE, get_valid_tokens, write_secret
 from tesla_assistant.config import Settings, require_vin
 from tesla_assistant.errors import CommandError, ConfigError
 from tesla_assistant.http import Requester, request
+from tesla_assistant.permissions import restrict_path
 from tesla_assistant.redact import redact_text
 
 Runner = Any
@@ -45,7 +46,7 @@ def temporary_credentials(
             "Run scripts/generate_keys.sh and set TESLA_PRIVATE_KEY_PATH."
         )
     tmpdir = Path(tempfile.mkdtemp(prefix="tesla-assistant-"))
-    os.chmod(tmpdir, 0o700)
+    restrict_path(tmpdir, directory=True)
     token_path = tmpdir / "token"
     key_path = tmpdir / "private-key.pem"
     cache_path = tmpdir / "session-cache.json"
@@ -59,7 +60,7 @@ def temporary_credentials(
                 handle.flush()
                 os.fsync(handle.fileno())
         finally:
-            os.chmod(key_path, TOKEN_FILE_MODE)
+            restrict_path(key_path, directory=False)
         yield token_path, key_path, cache_path
     finally:
         shutil.rmtree(tmpdir, ignore_errors=True)
@@ -126,6 +127,8 @@ def run_tesla_control(
 
         stdout = redact_text((completed.stdout or "").strip())
         stderr = redact_text((completed.stderr or "").strip())
+        if cache_path.exists():
+            restrict_path(cache_path, directory=False)
         if completed.returncode != 0:
             detail = stderr or stdout or f"exit code {completed.returncode}"
             raise CommandError(f"tesla-control {' '.join(command)} failed: {detail}")

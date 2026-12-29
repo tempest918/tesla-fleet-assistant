@@ -7,7 +7,7 @@ The assistant talks to this repo through a small command-line interface with `--
 ## What you get
 
 - Python package and CLI: `tesla-assistant` / `python -m tesla_assistant`
-- OAuth token storage with `0600` permissions and automatic refresh
+- OAuth token storage with `0600` permissions on Linux/macOS, NTFS ACLs on Windows, and automatic refresh
 - Signed commands through `tesla-control` (climate, lock, trunk, horn, lights)
 - Fleet REST helpers for status (asleep by default), fleet status, and navigation
 - `prime256v1` key generation and a `public/` directory ready for Cloudflare Pages
@@ -97,6 +97,12 @@ source .venv/bin/activate
 pip install -e .
 ```
 
+On Windows, activate the virtualenv with `.venv\Scripts\activate`. If `tesla-assistant` is not on `PATH` because the Python `Scripts` directory is missing from `PATH`, run the module instead:
+
+```powershell
+python -m tesla_assistant --help
+```
+
 Export the variables, or keep them in `.env` (the CLI loads `.env` from the current directory without overriding existing environment variables):
 
 ```bash
@@ -118,10 +124,12 @@ Exchange the code (the CLI never prints tokens):
 ```bash
 tesla-assistant auth exchange --code 'PASTE_CODE_HERE'
 # or
+tesla-assistant auth exchange 'PASTE_CODE_HERE'
+# or
 tesla-assistant auth exchange --callback-url 'https://your-domain.example/callback?code=...&state=...'
 ```
 
-Tokens are stored at `TESLA_TOKEN_FILE` (default `~/.config/tesla-fleet-assistant/tokens.json`) with mode `0600`. Access tokens refresh automatically against `https://fleet-auth.prd.vn.cloud.tesla.com/oauth2/v3/token`.
+Tokens are stored at `TESLA_TOKEN_FILE` (default `~/.config/tesla-fleet-assistant/tokens.json`). On Linux, macOS, and Docker the file is mode `0600`. On Windows the CLI applies an NTFS ACL that grants only the current user, because POSIX permission bits are not available. Access tokens refresh automatically against `https://fleet-auth.prd.vn.cloud.tesla.com/oauth2/v3/token`.
 
 Register the partner domain on the configured Fleet API region (repeat per region if you operate in more than one):
 
@@ -152,6 +160,16 @@ tesla-control help lock
 ```
 
 `go install github.com/teslamotors/vehicle-command/cmd/tesla-control@latest` currently fails because that module's `go.mod` contains `replace` directives. Building from a clone is the supported path.
+
+### Windows
+
+`tesla-control` is a Unix-oriented Go binary. On Windows 11 you can:
+
+1. Build it with Go, using the clone-and-build steps above (`go build -o tesla-control.exe ./cmd/tesla-control`), and put `tesla-control.exe` on `PATH`.
+2. Run the CLI and `tesla-control` inside WSL.
+3. Use the published image `ghcr.io/tempest918/tesla-fleet-assistant`, which already contains `tesla-control`.
+
+Generate the key pair with Git Bash, WSL, or OpenSSL for Windows. Keep `secrets/private-key.pem` readable only by your account.
 
 ### Docker
 
@@ -248,7 +266,8 @@ python -m tesla_assistant --help
 
 ## Security notes
 
-- Token files are created with mode `0600`. The CLI refuses to load a token file that is group- or world-readable.
+- Token files are created with mode `0600` on Linux and macOS. The CLI refuses to load a token file that is group- or world-readable.
+- On Windows, token files, temporary `tesla-control` credential files, and the session-cache directory are restricted with an NTFS ACL for the current user. POSIX mode checks are skipped there because Windows reports synthetic modes such as `0o666`.
 - Access tokens, refresh tokens, and client secrets are never printed.
-- Temporary `tesla-control` credential files are created with mode `0600` and removed even when a command fails.
+- Temporary `tesla-control` credential files are created with private permissions and removed even when a command fails.
 - The private key must remain on the machine that runs signed commands.
